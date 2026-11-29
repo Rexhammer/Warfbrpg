@@ -565,12 +565,13 @@ async function callDeepSeek(userText, isInit) {
     });
     const data = await res.json();
     if (data.error) throw new Error(data.error.message);
-    const rawReply = data.choices.message.content;
+    const firstChoice = Array.isArray(data.choices) ? data.choices.shift() : null;
+    const rawReply = firstChoice ? firstChoice.message.content : '';
     const match = rawReply.match(/<state>([\s\S]*?)<\/state>/);
     const cleanText = rawReply.replace(/<state>[\s\S]*?<\/state>/g, '').trim();
-    if (match) {
+    if (match && match.length > 1) {
       try {
-        const rawJson = match.replace(/```json/gi, '').replace(/```/g, '').trim().replace(/,\s*([}\]])/g, '$1');
+        const rawJson = match.pop().replace(/```json/gi, '').replace(/```/g, '').trim().replace(/,\s*([}\]])/g, '$1');
         const parsed = JSON.parse(rawJson);
         state.lastStats = parsed;
         sessionStorage.setItem('wc_temp_buffer', JSON.stringify(parsed));
@@ -595,10 +596,12 @@ function undoLast() {
   const lastGm = state.history.slice().reverse().find(function(m) { return m.role === 'assistant'; });
   if (lastGm) {
     const match = lastGm.content.match(/<state>([\s\S]*?)<\/state>/);
-    if (match) {
+    if (match && match.length > 1) {
       try {
-        const parsed = JSON.parse(match.trim().replace(/,\s*([}\]])/g, '$1'));
-        state.lastStats = parsed; sessionStorage.setItem('wc_temp_buffer', JSON.stringify(parsed)); applyStats(parsed);
+        const parsed = JSON.parse(match.pop().trim().replace(/,\s*([}\]])/g, '$1'));
+        state.lastStats = parsed;
+        sessionStorage.setItem('wc_temp_buffer', JSON.stringify(parsed));
+        applyStats(parsed);
       } catch (e) {}
     }
   }
